@@ -9,11 +9,7 @@ class HomeController extends Controller
         return view('pages.app.home');
     }
 
-    public function todoDetail()
-    {
-        return view('pages.app.transactions.detail');
-    }
-
+    // BARU: Tambahkan method ini
     public function transactionDetail()
     {
         return view('pages.app.transactions.detail');

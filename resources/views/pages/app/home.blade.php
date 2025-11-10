@@ -1,4 +1,7 @@
 @extends('layouts.app')
 @section('content')
-    @livewire('home-livewire')
+
+    @livewire('finance-home-livewire')
+
 @endsection
+

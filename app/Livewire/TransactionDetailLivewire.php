@@ -2,9 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Models\Todo;
 use App\Models\Transaction;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -14,25 +12,23 @@ class TransactionDetailLivewire extends Component
 {
     use WithFileUploads;
 
-    public $todo;
+    public $transaction;
     public $auth;
+
+    // Properti untuk Ubah Cover (Nama disamakan dengan Blade)
+    public $editCoverFile;
 
     public function mount()
     {
         $this->auth = Auth::user();
-
         $transaction_id = request()->route('transaction_id');
-        if (Schema::hasTable('transactions')) {
-            $target = Transaction::where('id', $transaction_id)->first();
-        } else {
-            $target = Todo::where('id', $transaction_id)->first();
-        }
-
-        if (!$target) {
+        
+        $targetTransaction = Transaction::where('id', $transaction_id)->where('user_id', $this->auth->id)->first();
+        if (!$targetTransaction) {
             return redirect()->route('app.home');
         }
 
-        $this->todo = $target;
+        $this->transaction = $targetTransaction;
     }
 
     public function render()
@@ -40,33 +36,59 @@ class TransactionDetailLivewire extends Component
         return view('livewire.transaction-detail-livewire');
     }
 
-    // Ubah Cover Todo
-    public $editCoverTodoFile;
+    /**
+     * Logika untuk Simpan Cover Transaksi
+     */
+   /**
+     * Logika untuk Simpan Cover Transaksi
+     */
+// app/Livewire/TransactionDetailLivewire.php
 
-    public function editCoverTodo()
+   // app/Livewire/TransactionDetailLivewire.php
+
+    /**
+     * Logika untuk Simpan Cover Transaksi
+     */
+    public function saveCover()
     {
         $this->validate([
-            'editCoverTodoFile' => 'required|image|max:2048',  // 2MB Max
+            'editCoverFile' => 'required|image|max:2048', // Max 2MB
         ]);
 
-        if ($this->editCoverTodoFile) {
-            // Hapus cover lama jika ada
-            if ($this->todo->cover && Storage::disk('public')->exists($this->todo->cover)) {
-                Storage::disk('public')->delete($this->todo->cover);
+        try {
+            if ($this->editCoverFile) {
+                // Hapus cover lama jika ada
+                if ($this->transaction->cover && Storage::disk('public')->exists($this->transaction->cover)) {
+                    Storage::disk('public')->delete($this->transaction->cover);
+                }
+
+                // =========================================================
+                // BAGIAN PENTING YANG HILANG SEBELUMNYA
+                // =========================================================
+                // Buat nama file baru dan simpan
+                $userId = $this->auth->id;
+                $dateNumber = now()->format('YmdHis');
+                $extension = $this->editCoverFile->getClientOriginalExtension();
+                $filename = $userId . '-' . $dateNumber . '.' . $extension;
+                // =========================================================
+                
+                $path = $this->editCoverFile->storeAs('covers', $filename, 'public');
+
+                $this->transaction->cover = $path;
+                $this->transaction->save();
+
+                // BARIS UNTUK REFRESH DATA (AGAR GAMBAR LANGSUNG BERUBAH)
+                $this->transaction->refresh();
             }
 
-            $userId = $this->auth->id;
-            $dateNumber = now()->format('YmdHis');
-            $extension = $this->editCoverTodoFile->getClientOriginalExtension();
-            $filename = $userId . '_' . $dateNumber . '.' . $extension;
-            $path = $this->editCoverTodoFile->storeAs('covers', $filename, 'public');
-            // set via compatible attribute (Transaction maps cover -> receipt)
-            $this->todo->cover = $path;
-            $this->todo->save();
+            $this->reset(['editCoverFile']);
+            $this->dispatch('closeModal', id: 'editCoverTransactionModal');
+            
+            $this->dispatch('showAlert', icon: 'success', message: 'Bukti transaksi berhasil diubah.');
+
+        } catch (\Exception $e) {
+            // Ini akan menampilkan pesan error yang lebih jelas, misal "Undefined variable $filename"
+            $this->dispatch('showAlert', icon: 'error', message: 'Gagal: ' . $e->getMessage());
         }
-
-        $this->reset(['editCoverTodoFile']);
-
-        $this->dispatch('closeModal', id: 'editCoverTodoModal');
     }
 }
